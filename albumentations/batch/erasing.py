@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from ._validation import scalar_float, scalar_int, scalar_range
+
 if TYPE_CHECKING:
     from types import ModuleType
 
@@ -81,6 +83,8 @@ def sample_erasing(
 
     Examples:
         >>> import torch
+
+from ._validation import scalar_float, scalar_int, scalar_range
         >>> from albumentations.batch import apply_erasing, sample_erasing
         >>> images = torch.ones(2, 1, 8, 8)
         >>> plan = sample_erasing(
@@ -90,13 +94,22 @@ def sample_erasing(
         torch.Size([2, 1, 8, 8])
 
     """
+    batch_size = scalar_int(batch_size, "batch_size")
+    height = scalar_int(height, "height")
+    width = scalar_int(width, "width")
     if batch_size < 1 or height < 1 or width < 1:
         raise ValueError("Erasing requires a positive batch size, image height and width.")
-    if not (_TINY <= scale[0] <= scale[1] <= 1 and _TINY <= ratio[0] <= ratio[1] <= 1 / _TINY and 0 <= p <= 1):
+    scale_low, scale_high = scalar_range(scale, "scale")
+    ratio_low, ratio_high = scalar_range(ratio, "ratio")
+    p_value = scalar_float(p, "p")
+    if not (_TINY <= scale_low <= scale_high <= 1 and _TINY <= ratio_low <= ratio_high <= 1 / _TINY and 0 <= p_value <= 1):
         raise ValueError(
             "Erasing requires scale_min <= scale_max <= 1, ratio_min <= ratio_max, 0 <= p <= 1, and scale and ratio "
             f"bounds between {_TINY:.3g} and {1 / _TINY:.3g}."
         )
+    scale = (float(scale_low), float(scale_high))
+    ratio = (float(ratio_low), float(ratio_high))
+    p = float(p_value)
     draws = torch.rand((5, batch_size), generator=generator, device=device, dtype=torch.float32)
     area = height * width * (scale[0] + (scale[1] - scale[0]) * draws[0])
     aspect = torch.exp(math.log(ratio[0]) + (math.log(ratio[1]) - math.log(ratio[0])) * draws[1])
@@ -144,6 +157,8 @@ def sample_coarse_dropout(
 
     Examples:
         >>> import torch
+
+from ._validation import scalar_float, scalar_int, scalar_range
         >>> from albumentations.batch import apply_erasing, sample_coarse_dropout
         >>> images = torch.ones(2, 1, 8, 8)
         >>> plan = sample_coarse_dropout(
@@ -153,19 +168,32 @@ def sample_coarse_dropout(
         torch.Size([2, 1, 8, 8])
 
     """
+    batch_size = scalar_int(batch_size, "batch_size")
+    height = scalar_int(height, "height")
+    width = scalar_int(width, "width")
     if batch_size < 1 or height < 1 or width < 1:
         raise ValueError("Coarse dropout requires a positive batch size, image height and width.")
+    if not isinstance(num_holes, (tuple, list)) or len(num_holes) != 2:
+        raise ValueError("Coarse dropout requires num_holes to be a (min_holes, max_holes) pair.")
+    min_holes = scalar_int(num_holes[0], "num_holes[0]")
+    max_holes = scalar_int(num_holes[1], "num_holes[1]")
+    hole_h_low, hole_h_high = scalar_range(hole_height, "hole_height")
+    hole_w_low, hole_w_high = scalar_range(hole_width, "hole_width")
+    p_value = scalar_float(p, "p")
     if not (
-        1 <= num_holes[0] <= num_holes[1]
-        and 0 < hole_height[0] <= hole_height[1] <= 1
-        and 0 < hole_width[0] <= hole_width[1] <= 1
-        and 0 <= p <= 1
+        1 <= min_holes <= max_holes
+        and 0 < hole_h_low <= hole_h_high <= 1
+        and 0 < hole_w_low <= hole_w_high <= 1
+        and 0 <= p_value <= 1
     ):
         raise ValueError(
             "Coarse dropout requires 1 <= min_holes <= max_holes, 0 < min_size <= max_size <= 1 for both hole "
             "sizes, and 0 <= p <= 1."
         )
-    max_holes = num_holes[1]
+    num_holes = (min_holes, max_holes)
+    hole_height = (float(hole_h_low), float(hole_h_high))
+    hole_width = (float(hole_w_low), float(hole_w_high))
+    p = float(p_value)
     draws = torch.rand((6, batch_size, max_holes), generator=generator, device=device, dtype=torch.float32)
     counts = (draws[0, :, 0] * (num_holes[1] - num_holes[0] + 1)).floor().clamp_max(num_holes[1] - num_holes[0])
     counts = counts + num_holes[0]
@@ -199,6 +227,8 @@ def apply_erasing(values: torch.Tensor, plan: ErasingPlan, *, fill: float = 0.0)
 
     Examples:
         >>> import torch
+
+from ._validation import scalar_float, scalar_int, scalar_range
         >>> from albumentations.batch import ErasingPlan, apply_erasing
         >>> images = torch.ones(2, 2, 3, dtype=torch.uint8)
         >>> plan = ErasingPlan(torch.tensor([[0, 1, 0, 2], [0, 0, 0, 0]], dtype=torch.int32))

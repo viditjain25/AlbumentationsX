@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from ._validation import scalar_int
 from .mixup import MixingMode, MixUpPlan, sample_mixup
 
 if TYPE_CHECKING:
@@ -83,6 +84,8 @@ def sample_cutmix(
         torch.Size([2, 1, 4, 4])
 
     """
+    height = scalar_int(height, "height")
+    width = scalar_int(width, "width")
     if height < 1 or width < 1:
         raise ValueError("CutMix requires a positive image height and width.")
     plan = sample_mixup(batch_size=batch_size, alpha=alpha, device=device, generator=generator, mode=mode)

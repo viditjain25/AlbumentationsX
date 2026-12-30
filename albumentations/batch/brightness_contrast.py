@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from ._validation import scalar_float, scalar_int, scalar_range
+
 if TYPE_CHECKING:
     from types import ModuleType
 
@@ -61,6 +63,8 @@ def sample_brightness_contrast(
 
     Examples:
         >>> import torch
+
+from ._validation import scalar_float, scalar_int, scalar_range
         >>> from albumentations.batch import apply_brightness_contrast, sample_brightness_contrast
         >>> images = torch.full((2, 3, 4, 4), 100, dtype=torch.uint8)
         >>> plan = sample_brightness_contrast(
@@ -70,13 +74,20 @@ def sample_brightness_contrast(
         torch.Size([2, 3, 4, 4])
 
     """
+    batch_size = scalar_int(batch_size, "batch_size")
     if batch_size < 1:
         raise ValueError("Brightness and contrast require a positive batch size.")
-    for name, (low, high) in (("brightness_range", brightness_range), ("contrast_range", contrast_range)):
+    b_low, b_high = scalar_range(brightness_range, "brightness_range")
+    c_low, c_high = scalar_range(contrast_range, "contrast_range")
+    for name, (low, high) in (("brightness_range", (b_low, b_high)), ("contrast_range", (c_low, c_high))):
         if not (-1 <= low <= high <= _FLOAT32_MAX and high - low <= _FLOAT32_MAX):
             raise ValueError(f"Brightness and contrast require -1 <= {name} minimum <= maximum, as float32 values.")
-    if not 0 <= p <= 1:
+    p_value = scalar_float(p, "p")
+    if not 0 <= p_value <= 1:
         raise ValueError("Brightness and contrast require 0 <= p <= 1.")
+    brightness_range = (float(b_low), float(b_high))
+    contrast_range = (float(c_low), float(c_high))
+    p = float(p_value)
     draws = torch.rand((3, batch_size), generator=generator, device=device, dtype=torch.float32)
     selected = draws[2] < p
     brightness = 1 + brightness_range[0] + (brightness_range[1] - brightness_range[0]) * draws[0]
@@ -106,6 +117,8 @@ def apply_brightness_contrast(values: torch.Tensor, plan: BrightnessContrastPlan
 
     Examples:
         >>> import torch
+
+from ._validation import scalar_float, scalar_int, scalar_range
         >>> from albumentations.batch import BrightnessContrastPlan, apply_brightness_contrast
         >>> images = torch.full((2, 1, 2, 2), 100, dtype=torch.uint8)
         >>> plan = BrightnessContrastPlan(torch.tensor([1.0, 0.5]), torch.tensor([1.0, 1.0]))

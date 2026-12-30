@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Final, Literal
 
 import torch
 
+from ._validation import scalar_float, scalar_int
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from types import ModuleType
@@ -81,8 +83,11 @@ def sample_mixup(
         ValueError: If the batch size is nonpositive, alpha is invalid, or the mode is unsupported.
 
     """
-    if batch_size < 1 or not math.isfinite(alpha) or alpha <= 0 or mode not in {"pair", "element", "batch"}:
+    batch_size = scalar_int(batch_size, "batch_size")
+    alpha_value = scalar_float(alpha, "alpha")
+    if batch_size < 1 or not math.isfinite(alpha_value) or alpha_value <= 0 or mode not in {"pair", "element", "batch"}:
         raise ValueError("Mixing requires a positive batch size, finite positive alpha, and a supported mode.")
+    alpha = float(alpha_value)
     permutation = _permutation(batch_size, device, generator, mode)
     if batch_size == 1:
         return MixUpPlan(permutation, torch.ones(1, dtype=torch.float32, device=device))
@@ -117,6 +122,8 @@ def apply_mixup(values: torch.Tensor, plan: MixUpPlan, *, flip_donor: bool = Fal
 
     Examples:
         >>> import torch
+
+from ._validation import scalar_float, scalar_int
         >>> from albumentations.batch import MixUpPlan, apply_mixup
         >>> images = torch.tensor([[[0., 4., 8.]], [[12., 20., 28.]]])
         >>> plan = MixUpPlan(torch.tensor([1, 0]), torch.tensor([0.75, 0.5]))

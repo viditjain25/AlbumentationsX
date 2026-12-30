@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from ._validation import scalar_float, scalar_int, scalar_range
+
 if TYPE_CHECKING:
     from types import ModuleType
 
@@ -66,6 +68,8 @@ def sample_random_resized_crop(
 
     Examples:
         >>> import torch
+
+from ._validation import scalar_float, scalar_int, scalar_range
         >>> from albumentations.batch import apply_random_resized_crop, sample_random_resized_crop
         >>> images = torch.rand(2, 3, 16, 16)
         >>> plan = sample_random_resized_crop(
@@ -75,13 +79,22 @@ def sample_random_resized_crop(
         torch.Size([2, 3, 8, 8])
 
     """
+    batch_size = scalar_int(batch_size, "batch_size")
+    height = scalar_int(height, "height")
+    width = scalar_int(width, "width")
     if batch_size < 1 or height < 1 or width < 1:
         raise ValueError("Random resized crop requires a positive batch size, image height and width.")
-    if not (_TINY <= scale[0] <= scale[1] <= 1 and _TINY <= ratio[0] <= ratio[1] <= 1 / _TINY and 0 <= p <= 1):
+    scale_low, scale_high = scalar_range(scale, "scale")
+    ratio_low, ratio_high = scalar_range(ratio, "ratio")
+    p_value = scalar_float(p, "p")
+    if not (_TINY <= scale_low <= scale_high <= 1 and _TINY <= ratio_low <= ratio_high <= 1 / _TINY and 0 <= p_value <= 1):
         raise ValueError(
             "Random resized crop requires scale_min <= scale_max <= 1, ratio_min <= ratio_max, 0 <= p <= 1, and scale "
             f"and ratio bounds between {_TINY:.3g} and {1 / _TINY:.3g}."
         )
+    scale = (float(scale_low), float(scale_high))
+    ratio = (float(ratio_low), float(ratio_high))
+    p = float(p_value)
     draws = torch.rand((5, batch_size), generator=generator, device=device, dtype=torch.float32)
     area = height * width * (scale[0] + (scale[1] - scale[0]) * draws[0])
     aspect = torch.exp(math.log(ratio[0]) + (math.log(ratio[1]) - math.log(ratio[0])) * draws[1])
@@ -120,6 +133,8 @@ def apply_random_resized_crop(
 
     Examples:
         >>> import torch
+
+from ._validation import scalar_float, scalar_int, scalar_range
         >>> from albumentations.batch import RandomResizedCropPlan, apply_random_resized_crop
         >>> images = torch.arange(16, dtype=torch.float32).reshape(1, 1, 4, 4)
         >>> plan = RandomResizedCropPlan(torch.tensor([[0, 0, 2, 2]], dtype=torch.int32))

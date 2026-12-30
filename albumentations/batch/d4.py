@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Literal, get_args
 
 import torch
 
+from ._validation import scalar_float, scalar_int
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from types import ModuleType
@@ -68,6 +70,8 @@ def sample_d4(
 
     Examples:
         >>> import torch
+
+from ._validation import scalar_float, scalar_int
         >>> from albumentations.batch import apply_d4, sample_d4
         >>> images = torch.arange(8, dtype=torch.float32).reshape(2, 1, 2, 2)
         >>> plan = sample_d4(batch_size=2, device=torch.device("cpu"), generator=torch.Generator())
@@ -75,10 +79,13 @@ def sample_d4(
         torch.Size([2, 1, 2, 2])
 
     """
+    batch_size = scalar_int(batch_size, "batch_size")
     if batch_size < 1 or not elements or any(element not in D4_ELEMENTS for element in elements):
         raise ValueError(f"D4 requires a positive batch size and a non-empty subset of {D4_ELEMENTS}.")
-    if not 0 <= p <= 1:
+    p_value = scalar_float(p, "p")
+    if not 0 <= p_value <= 1:
         raise ValueError("D4 requires 0 <= p <= 1.")
+    p = float(p_value)
     choices = torch.tensor([D4_ELEMENTS.index(element) for element in elements], device=device)
     draws = torch.rand((2, batch_size), generator=generator, device=device, dtype=torch.float32)
     picked = choices[(draws[0] * len(choices)).long().clamp_max(len(choices) - 1)]
@@ -122,6 +129,8 @@ def apply_d4(values: torch.Tensor, plan: D4Plan) -> torch.Tensor:
 
     Examples:
         >>> import torch
+
+from ._validation import scalar_float, scalar_int
         >>> from albumentations.batch import D4Plan, apply_d4
         >>> images = torch.arange(8).reshape(2, 1, 2, 2)
         >>> apply_d4(images, D4Plan(torch.tensor([1, 6]))).tolist()

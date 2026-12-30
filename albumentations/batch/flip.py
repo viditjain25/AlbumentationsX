@@ -10,6 +10,7 @@ import torch
 from albucore.tensor_bridge import tensor_to_numpy_storage
 
 from ._flip_cuda import try_flip
+from ._validation import scalar_float, scalar_int
 
 FlipDirection = Literal["horizontal", "vertical"]
 _FLIP_DTYPES = {
@@ -68,8 +69,11 @@ def sample_flip(
 
     """
     _flip_dim(direction)
-    if not isinstance(batch_size, int) or isinstance(batch_size, bool) or batch_size < 0 or not 0 <= p <= 1:
+    batch_size = scalar_int(batch_size, "batch_size")
+    p_value = scalar_float(p, "p")
+    if batch_size < 0 or not 0 <= p_value <= 1:
         raise ValueError("Flip requires a nonnegative batch size and a probability between zero and one.")
+    p = float(p_value)
     if not isinstance(generator, torch.Generator):
         raise TypeError("Flip sampling requires an explicit torch.Generator.")
     target = torch.device(device)
